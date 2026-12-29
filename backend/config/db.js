@@ -6,6 +6,7 @@ dotenv.config();
 
 const host = process.env.DB_HOST || 'localhost';
 const isLocalHost = host === 'localhost' || host === '127.0.0.1';
+const useSsl = String(process.env.DB_SSL || '').toLowerCase() === 'true';
 
 const dbConfig = {
   host,
@@ -18,6 +19,16 @@ const dbConfig = {
   queueLimit: 0,
   // Required by mysql2 when connecting to local MySQL 8.0 (caching_sha2_password) without TLS
   allowPublicKeyRetrieval: isLocalHost,
+  // Enable SSL when connecting to hosted production MySQL providers (set DB_SSL=true)
+  ...(useSsl
+    ? {
+        ssl: {
+          rejectUnauthorized:
+            String(process.env.DB_SSL_REJECT_UNAUTHORIZED || 'true').toLowerCase() !==
+            'false',
+        },
+      }
+    : {}),
 };
 
 // Reusable MySQL connection pool shared across all models

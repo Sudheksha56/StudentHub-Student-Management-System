@@ -2,11 +2,12 @@ import React, { useMemo } from 'react';
 import {
   Users,
   UserCheck,
+  UserX,
   Building2,
-  GraduationCap,
   Download,
   UserPlus,
   ArrowRight,
+  RefreshCw,
 } from 'lucide-react';
 import StatCard from '../components/StatCard';
 import SearchBar from '../components/SearchBar';
@@ -20,22 +21,32 @@ export default function Dashboard({
   onSearchChange,
   selectedDepartment,
   onDepartmentChange,
+  selectedYear,
+  onYearChange,
+  selectedStatus,
+  onStatusChange,
   onClearFilters,
   onAddStudent,
+  onViewStudent,
   onEditStudent,
   onDeleteStudent,
   onExportCSV,
   onViewAllStudents,
+  onRefresh,
+  isLoading = false,
+  apiError = null,
   adminName = 'Administrator',
 }) {
   const stats = useMemo(() => {
     const totalStudents = students.length;
     const activeStudents = students.filter((s) => s.status === 'Active').length;
+    const inactiveStudents = totalStudents - activeStudents;
     const activeRate =
       totalStudents > 0 ? Math.round((activeStudents / totalStudents) * 100) : 0;
+    const inactiveRate =
+      totalStudents > 0 ? Math.round((inactiveStudents / totalStudents) * 100) : 0;
 
     const departmentSet = new Set(students.map((s) => s.department));
-    const yearSet = new Set(students.map((s) => String(s.year)));
 
     const departmentCounts = DEPARTMENTS.map((dept) => ({
       name: dept,
@@ -45,15 +56,19 @@ export default function Dashboard({
     return {
       totalStudents,
       activeStudents,
+      inactiveStudents,
       activeRate,
+      inactiveRate,
       departmentCount: departmentSet.size,
-      yearCount: yearSet.size,
       departmentCounts,
     };
   }, [students]);
 
   const hasActiveFilters =
-    searchQuery.trim().length > 0 || selectedDepartment !== 'All';
+    searchQuery.trim().length > 0 ||
+    selectedDepartment !== 'All' ||
+    selectedYear !== 'All' ||
+    selectedStatus !== 'All';
 
   // Keep dashboard focused on most recent records unless filtering/searching
   const visibleStudents = hasActiveFilters
@@ -67,12 +82,22 @@ export default function Dashboard({
         <div className="page-header-copy">
           <h2>Welcome back, {adminName}</h2>
           <p>
-            Manage student registrations, track department enrollment, and keep
-            academic records organized.
+            Manage student registrations, track department enrollment, and sync
+            live academic records with MySQL.
           </p>
         </div>
 
         <div className="page-header-actions">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={onRefresh}
+            disabled={isLoading}
+            title="Refresh records from MySQL"
+          >
+            <RefreshCw size={16} className={isLoading ? 'spin' : ''} />
+            <span>Refresh</span>
+          </button>
           <button
             type="button"
             className="btn btn-secondary"
@@ -89,51 +114,47 @@ export default function Dashboard({
         </div>
       </div>
 
-      {/* Live Statistics Cards */}
+      {/* Live Statistics Cards (from real MySQL data) */}
       <section className="stats-grid" aria-label="Dashboard Statistics">
         <StatCard
           label="Total Students"
-          value={stats.totalStudents}
+          value={isLoading ? '—' : stats.totalStudents}
           icon={Users}
           variant="violet"
           accent="accent-violet"
-          footerHighlight={`${stats.totalStudents}`}
+          footerHighlight={isLoading ? '...' : `${stats.totalStudents}`}
           footerText={
             stats.totalStudents === 1
-              ? 'registered student record'
-              : 'registered student records'
+              ? 'database student record'
+              : 'database student records'
           }
         />
         <StatCard
           label="Active Students"
-          value={stats.activeStudents}
+          value={isLoading ? '—' : stats.activeStudents}
           icon={UserCheck}
           variant="success"
           accent="accent-success"
-          footerHighlight={`${stats.activeRate}%`}
+          footerHighlight={isLoading ? '...' : `${stats.activeRate}%`}
           footerText="currently active enrollment"
         />
         <StatCard
+          label="Inactive Students"
+          value={isLoading ? '—' : stats.inactiveStudents}
+          icon={UserX}
+          variant="danger"
+          accent="accent-danger"
+          footerHighlight={isLoading ? '...' : `${stats.inactiveRate}%`}
+          footerText="inactive student records"
+        />
+        <StatCard
           label="Total Departments"
-          value={stats.departmentCount}
+          value={isLoading ? '—' : stats.departmentCount}
           icon={Building2}
           variant="indigo"
           accent="accent-indigo"
           footerHighlight={`of ${DEPARTMENTS.length}`}
           footerText="departments represented"
-        />
-        <StatCard
-          label="Academic Years"
-          value={stats.yearCount}
-          icon={GraduationCap}
-          variant="amber"
-          accent="accent-amber"
-          footerHighlight="Years 1–4"
-          footerText={
-            stats.yearCount > 0
-              ? `${stats.yearCount} active cohort${stats.yearCount === 1 ? '' : 's'}`
-              : 'no cohorts yet'
-          }
         />
       </section>
 
@@ -147,8 +168,8 @@ export default function Dashboard({
             </h3>
             <p>
               {hasActiveFilters
-                ? 'Filtered student results matching your search criteria.'
-                : 'Latest registered students synced with browser LocalStorage.'}
+                ? 'Filtered student results loaded directly from MySQL.'
+                : 'Latest registered students loaded from the MySQL database.'}
             </p>
           </div>
 
@@ -169,6 +190,10 @@ export default function Dashboard({
           onSearchChange={onSearchChange}
           selectedDepartment={selectedDepartment}
           onDepartmentChange={onDepartmentChange}
+          selectedYear={selectedYear}
+          onYearChange={onYearChange}
+          selectedStatus={selectedStatus}
+          onStatusChange={onStatusChange}
           onClearFilters={onClearFilters}
           resultCount={filteredStudents.length}
           totalCount={students.length}
@@ -178,6 +203,10 @@ export default function Dashboard({
           students={visibleStudents}
           totalCount={students.length}
           hasActiveFilters={hasActiveFilters}
+          isLoading={isLoading}
+          error={apiError}
+          onRetry={onRefresh}
+          onView={onViewStudent}
           onEdit={onEditStudent}
           onDelete={onDeleteStudent}
           onClearFilters={onClearFilters}
@@ -210,19 +239,7 @@ export default function Dashboard({
                     onClick={() =>
                       onDepartmentChange(isSelected ? 'All' : dept.name)
                     }
-                    style={{
-                      textAlign: 'left',
-                      width: '100%',
-                      padding: '8px 10px',
-                      borderRadius: 10,
-                      border: isSelected
-                        ? '1px solid rgba(139, 124, 255, 0.5)'
-                        : '1px solid transparent',
-                      background: isSelected
-                        ? 'rgba(139, 124, 255, 0.08)'
-                        : 'transparent',
-                      transition: 'all 0.2s ease',
-                    }}
+                    className={`dept-filter-row ${isSelected ? 'selected' : ''}`}
                     title={`Filter by ${dept.name}`}
                   >
                     <div className="dept-row-top">
@@ -262,7 +279,17 @@ export default function Dashboard({
                     ? Math.round((count / stats.totalStudents) * 100)
                     : 0;
                 return (
-                  <div key={yr} style={{ padding: '4px 0' }}>
+                  <button
+                    key={yr}
+                    type="button"
+                    onClick={() =>
+                      onYearChange(selectedYear === yr ? 'All' : yr)
+                    }
+                    className={`dept-filter-row ${
+                      selectedYear === yr ? 'selected' : ''
+                    }`}
+                    title={`Filter by Year ${yr}`}
+                  >
                     <div className="dept-row-top">
                       <span className="dept-row-name">Year {yr}</span>
                       <span className="dept-row-count">
@@ -279,21 +306,12 @@ export default function Dashboard({
                         }}
                       />
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
 
-            <div
-              style={{
-                marginTop: 22,
-                paddingTop: 16,
-                borderTop: '1px solid rgba(39, 52, 73, 0.65)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 8,
-              }}
-            >
+            <div className="quick-summary-actions">
               <button
                 type="button"
                 className="btn btn-primary"

@@ -6,7 +6,7 @@ import {
   Settings,
   GraduationCap,
   X,
-  HardDrive,
+  Database,
 } from 'lucide-react';
 import { getInitials } from '../utils/constants';
 
@@ -25,11 +25,19 @@ export default function Sidebar({
   studentCount,
   adminName,
   institutionName,
+  apiStatus = 'checking',
 }) {
   const handleSelect = (viewId) => {
     onNavigate(viewId);
     onClose();
   };
+
+  const statusMeta =
+    apiStatus === 'connected'
+      ? { label: 'MySQL API Online', sub: 'Module 04 · Live sync', cls: 'online' }
+      : apiStatus === 'offline'
+        ? { label: 'API Offline', sub: 'Check backend server', cls: 'offline' }
+        : { label: 'Connecting...', sub: 'Checking API health', cls: 'checking' };
 
   return (
     <>
@@ -88,12 +96,12 @@ export default function Sidebar({
 
         <div className="sidebar-footer">
           <div className="sidebar-summary-card">
-            <div className="sidebar-summary-icon">
-              <HardDrive size={16} />
+            <div className={`sidebar-summary-icon ${statusMeta.cls}`}>
+              <Database size={16} />
             </div>
             <div>
-              <div className="sidebar-summary-title">LocalStorage Sync</div>
-              <div className="sidebar-summary-sub">Module 02 &middot; Auto-saved</div>
+              <div className="sidebar-summary-title">{statusMeta.label}</div>
+              <div className="sidebar-summary-sub">{statusMeta.sub}</div>
             </div>
           </div>
 

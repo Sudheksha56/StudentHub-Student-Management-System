@@ -14,16 +14,22 @@ dotenv.config();
 const PORT = Number(process.env.PORT) || 5000;
 const app = express();
 
-// Configure CORS for future Module 04 React frontend integration
+// Configure CORS for local development and production React frontend origins
+const normalizeOrigin = (origin) => String(origin || '').trim().replace(/\/+$/, '');
+const defaultOrigins = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:3000',
+];
 const allowedOrigins = process.env.CORS_ORIGIN
-  ? process.env.CORS_ORIGIN.split(',').map((origin) => origin.trim())
-  : ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:3000'];
+  ? process.env.CORS_ORIGIN.split(',').map(normalizeOrigin).filter(Boolean)
+  : defaultOrigins;
 
 app.use(
   cors({
     origin: (origin, callback) => {
       // Allow tools without an Origin header (Postman, curl, server-to-server)
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin || allowedOrigins.includes(normalizeOrigin(origin))) {
         return callback(null, true);
       }
       return callback(null, false);

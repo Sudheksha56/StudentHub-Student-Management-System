@@ -12,6 +12,7 @@ import {
   Save,
   UserPlus,
   Info,
+  Loader2,
 } from 'lucide-react';
 import { ACADEMIC_YEARS, DEPARTMENTS } from '../utils/constants';
 
@@ -31,9 +32,11 @@ const EMPTY_FORM = {
 export default function StudentForm({
   initialStudent = null,
   existingStudents = [],
-  nextId,
   onSubmit,
   onCancel,
+  isSubmitting = false,
+  serverError = '',
+  serverErrors = [],
 }) {
   const isEditing = Boolean(initialStudent);
 
@@ -98,11 +101,21 @@ export default function StudentForm({
         return '';
       }
 
-      case 'email':
+      case 'email': {
         if (!value) return 'Email address is required.';
         if (!EMAIL_REGEX.test(value))
-          return 'Please enter a valid email address (e.g., arun@gmail.com).';
+          return 'Please enter a valid email address (e.g., arun@example.com).';
+        const normalizedEmail = value.toLowerCase();
+        const duplicateEmail = existingStudents.some(
+          (student) =>
+            student.email.trim().toLowerCase() === normalizedEmail &&
+            (!isEditing || student.id !== initialStudent.id)
+        );
+        if (duplicateEmail) {
+          return 'This email address is already registered.';
+        }
         return '';
+      }
 
       case 'phone':
         if (!value) return 'Phone number is required.';
@@ -200,10 +213,26 @@ export default function StudentForm({
         <Info size={16} style={{ flexShrink: 0 }} />
         <span>
           {isEditing
-            ? `Editing Student ID #${initialStudent.id} — changes are saved immediately to LocalStorage.`
-            : `Unique Student ID #${nextId} will be assigned automatically upon registration.`}
+            ? `Editing Student ID #${initialStudent.id} — changes are saved directly to MySQL.`
+            : 'A unique Student ID will be assigned automatically by MySQL upon registration.'}
         </span>
       </div>
+
+      {serverError && (
+        <div className="form-server-error" role="alert">
+          <AlertCircle size={17} style={{ flexShrink: 0, marginTop: 1 }} />
+          <div>
+            <strong>{serverError}</strong>
+            {serverErrors.length > 1 && (
+              <ul className="form-server-error-list">
+                {serverErrors.map((err, idx) => (
+                  <li key={idx}>{err}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="form-grid">
         {/* Student Name */}
@@ -409,12 +438,35 @@ export default function StudentForm({
       </div>
 
       <div className="form-actions">
-        <button type="button" className="btn btn-secondary" onClick={onCancel}>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={onCancel}
+          disabled={isSubmitting}
+        >
           Cancel
         </button>
-        <button type="submit" className="btn btn-primary">
-          {isEditing ? <Save size={16} /> : <UserPlus size={16} />}
-          <span>{isEditing ? 'Save Changes' : 'Register Student'}</span>
+        <button
+          type="submit"
+          className="btn btn-primary"
+          disabled={isSubmitting}
+        >
+          {isSubmitting ? (
+            <Loader2 size={16} className="spin" />
+          ) : isEditing ? (
+            <Save size={16} />
+          ) : (
+            <UserPlus size={16} />
+          )}
+          <span>
+            {isSubmitting
+              ? isEditing
+                ? 'Saving...'
+                : 'Registering...'
+              : isEditing
+                ? 'Save Changes'
+                : 'Register Student'}
+          </span>
         </button>
       </div>
     </form>

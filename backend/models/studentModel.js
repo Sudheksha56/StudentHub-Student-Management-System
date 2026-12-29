@@ -23,8 +23,10 @@ export async function findAllStudents({ search, department, year, status } = {})
 
   if (search && String(search).trim() !== '') {
     const searchTerm = `%${String(search).trim()}%`;
-    conditions.push('(name LIKE ? OR registerNumber LIKE ? OR email LIKE ?)');
-    params.push(searchTerm, searchTerm, searchTerm);
+    conditions.push(
+      '(name LIKE ? OR registerNumber LIKE ? OR email LIKE ? OR department LIKE ?)'
+    );
+    params.push(searchTerm, searchTerm, searchTerm, searchTerm);
   }
 
   if (department && String(department).trim() !== '') {

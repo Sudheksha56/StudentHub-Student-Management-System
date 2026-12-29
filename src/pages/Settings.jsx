@@ -3,36 +3,33 @@ import {
   UserCog,
   Database,
   Download,
-  RotateCcw,
-  Trash2,
+  RefreshCw,
   Save,
   Building2,
   User,
+  Activity,
 } from 'lucide-react';
-import { getStorageByteSize } from '../utils/storage';
+import { API_BASE_URL } from '../services/api';
 
 export default function Settings({
   students,
   settings,
+  apiStatus,
   onSaveSettings,
   onExportCSV,
-  onRequestRestoreSample,
-  onRequestClearAll,
+  onCheckHealth,
+  onRefreshData,
 }) {
   const [adminName, setAdminName] = useState(settings.adminName);
   const [institutionName, setInstitutionName] = useState(
     settings.institutionName
   );
-  const [storageBytes, setStorageBytes] = useState(0);
+  const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     setAdminName(settings.adminName);
     setInstitutionName(settings.institutionName);
   }, [settings]);
-
-  useEffect(() => {
-    setStorageBytes(getStorageByteSize());
-  }, [students, settings]);
 
   const handleProfileSave = (event) => {
     event.preventDefault();
@@ -44,20 +41,33 @@ export default function Settings({
     });
   };
 
+  const handleHealthClick = async () => {
+    setChecking(true);
+    try {
+      await onCheckHealth(true);
+    } finally {
+      setChecking(false);
+    }
+  };
+
   const activeCount = students.filter((s) => s.status === 'Active').length;
-  const formattedSize =
-    storageBytes >= 1024
-      ? `${(storageBytes / 1024).toFixed(2)} KB`
-      : `${storageBytes} B`;
+  const inactiveCount = students.length - activeCount;
+
+  const statusLabel =
+    apiStatus === 'connected'
+      ? 'Connected'
+      : apiStatus === 'offline'
+        ? 'Offline'
+        : 'Checking...';
 
   return (
     <div>
       <div className="page-header">
         <div className="page-header-copy">
-          <h2>Settings &amp; Data Management</h2>
+          <h2>Settings &amp; Backend Status</h2>
           <p>
-            Customize your administrator profile, export records, or manage
-            LocalStorage data for Module 02.
+            Customize your administrator profile, export database records, and
+            monitor your Express + MySQL API connection.
           </p>
         </div>
       </div>
@@ -71,7 +81,7 @@ export default function Settings({
                 <UserCog size={18} style={{ color: '#8B7CFF' }} />
                 Administrator Profile
               </h3>
-              <p>Displayed in the sidebar and top navigation bar.</p>
+              <p>Saved locally for display in the sidebar and navbar.</p>
             </div>
           </div>
 
@@ -123,28 +133,72 @@ export default function Settings({
           </div>
         </section>
 
-        {/* Data Management Card */}
+        {/* Backend API & MySQL Card */}
         <section className="card">
           <div className="card-header">
             <div className="card-title-group">
               <h3>
                 <Database size={18} style={{ color: '#8B7CFF' }} />
-                LocalStorage Data
+                Backend API &amp; MySQL Database
               </h3>
               <p>
-                All student records persist locally inside your browser without
-                any backend server.
+                Student records are persisted in MySQL via the Express REST API
+                (Module 04).
               </p>
             </div>
+            <span
+              className={`status-badge ${
+                apiStatus === 'connected' ? 'active' : 'inactive'
+              }`}
+            >
+              {statusLabel}
+            </span>
           </div>
 
           <div className="card-body">
             <div className="settings-row">
+              <div style={{ minWidth: 0 }}>
+                <div className="settings-row-title">API Base URL</div>
+                <div
+                  className="settings-row-desc"
+                  style={{ wordBreak: 'break-all' }}
+                >
+                  <code>{API_BASE_URL}</code>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={handleHealthClick}
+                disabled={checking}
+              >
+                <Activity size={15} />
+                <span>{checking ? 'Checking...' : 'Test Connection'}</span>
+              </button>
+            </div>
+
+            <div className="settings-row">
+              <div>
+                <div className="settings-row-title">Sync Database Records</div>
+                <div className="settings-row-desc">
+                  Reload all student records and dashboard statistics from MySQL.
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={onRefreshData}
+              >
+                <RefreshCw size={15} />
+                <span>Refresh</span>
+              </button>
+            </div>
+
+            <div className="settings-row">
               <div>
                 <div className="settings-row-title">Export Student Records</div>
                 <div className="settings-row-desc">
-                  Download all {students.length} records as a spreadsheet-ready
-                  CSV file.
+                  Download all {students.length} database records as a CSV file.
                 </div>
               </div>
               <button
@@ -158,54 +212,18 @@ export default function Settings({
               </button>
             </div>
 
-            <div className="settings-row">
-              <div>
-                <div className="settings-row-title">Restore Sample Data</div>
-                <div className="settings-row-desc">
-                  Reset the directory back to the default 8 sample student
-                  records.
-                </div>
-              </div>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={onRequestRestoreSample}
-              >
-                <RotateCcw size={15} />
-                <span>Restore</span>
-              </button>
-            </div>
-
-            <div className="settings-row">
-              <div>
-                <div className="settings-row-title">Clear All Records</div>
-                <div className="settings-row-desc">
-                  Permanently remove all student records from LocalStorage.
-                </div>
-              </div>
-              <button
-                type="button"
-                className="btn btn-danger-outline btn-sm"
-                onClick={onRequestClearAll}
-                disabled={students.length === 0}
-              >
-                <Trash2 size={15} />
-                <span>Clear All</span>
-              </button>
-            </div>
-
             <div className="storage-meter-grid">
               <div className="storage-stat">
-                <div className="storage-stat-label">Total Records</div>
+                <div className="storage-stat-label">Total Students</div>
                 <div className="storage-stat-value">{students.length}</div>
               </div>
               <div className="storage-stat">
-                <div className="storage-stat-label">Active Records</div>
+                <div className="storage-stat-label">Active</div>
                 <div className="storage-stat-value">{activeCount}</div>
               </div>
               <div className="storage-stat">
-                <div className="storage-stat-label">Storage Used</div>
-                <div className="storage-stat-value">{formattedSize}</div>
+                <div className="storage-stat-label">Inactive</div>
+                <div className="storage-stat-value">{inactiveCount}</div>
               </div>
             </div>
           </div>

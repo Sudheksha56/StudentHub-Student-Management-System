@@ -1,18 +1,46 @@
 import React from 'react';
-import { Search, Filter, X, RotateCcw } from 'lucide-react';
-import { DEPARTMENTS } from '../utils/constants';
+import {
+  Search,
+  Filter,
+  CalendarDays,
+  Activity,
+  X,
+  RotateCcw,
+} from 'lucide-react';
+import { ACADEMIC_YEARS, DEPARTMENTS, STATUS_OPTIONS } from '../utils/constants';
 
 export default function SearchBar({
   searchQuery,
   onSearchChange,
   selectedDepartment,
   onDepartmentChange,
+  selectedYear,
+  onYearChange,
+  selectedStatus,
+  onStatusChange,
   onClearFilters,
   resultCount,
   totalCount,
 }) {
   const hasActiveFilters =
-    searchQuery.trim().length > 0 || selectedDepartment !== 'All';
+    searchQuery.trim().length > 0 ||
+    selectedDepartment !== 'All' ||
+    selectedYear !== 'All' ||
+    selectedStatus !== 'All';
+
+  const activeFilterSummary = [];
+  if (selectedDepartment !== 'All') {
+    activeFilterSummary.push(`Department: ${selectedDepartment}`);
+  }
+  if (selectedYear !== 'All') {
+    activeFilterSummary.push(`Year ${selectedYear}`);
+  }
+  if (selectedStatus !== 'All') {
+    activeFilterSummary.push(`Status: ${selectedStatus}`);
+  }
+  if (searchQuery.trim()) {
+    activeFilterSummary.push(`Query: "${searchQuery.trim()}"`);
+  }
 
   return (
     <>
@@ -22,10 +50,10 @@ export default function SearchBar({
           <input
             type="text"
             className="search-input"
-            placeholder="Search by student name, register number, or email..."
+            placeholder="Search by name, register no., email, or department..."
             value={searchQuery}
             onChange={(event) => onSearchChange(event.target.value)}
-            aria-label="Search students by name, register number, or email"
+            aria-label="Search students by name, register number, email, or department"
           />
           {searchQuery && (
             <button
@@ -56,6 +84,40 @@ export default function SearchBar({
           </select>
         </div>
 
+        <div className="filter-select-wrap filter-select-sm">
+          <CalendarDays size={16} className="filter-icon" aria-hidden="true" />
+          <select
+            className="filter-select"
+            value={selectedYear}
+            onChange={(event) => onYearChange(event.target.value)}
+            aria-label="Filter students by academic year"
+          >
+            <option value="All">All Years</option>
+            {ACADEMIC_YEARS.map((yr) => (
+              <option key={yr.value} value={yr.value}>
+                {yr.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="filter-select-wrap filter-select-sm">
+          <Activity size={16} className="filter-icon" aria-hidden="true" />
+          <select
+            className="filter-select"
+            value={selectedStatus}
+            onChange={(event) => onStatusChange(event.target.value)}
+            aria-label="Filter students by status"
+          >
+            <option value="All">All Statuses</option>
+            {STATUS_OPTIONS.map((status) => (
+              <option key={status} value={status}>
+                {status}
+              </option>
+            ))}
+          </select>
+        </div>
+
         {hasActiveFilters && (
           <button
             type="button"
@@ -74,11 +136,7 @@ export default function SearchBar({
             Showing <strong>{resultCount}</strong> of <strong>{totalCount}</strong>{' '}
             student {totalCount === 1 ? 'record' : 'records'}
           </span>
-          <span>
-            {selectedDepartment !== 'All' && `Department: ${selectedDepartment}`}
-            {selectedDepartment !== 'All' && searchQuery.trim() && ' · '}
-            {searchQuery.trim() && `Query: "${searchQuery.trim()}"`}
-          </span>
+          <span>{activeFilterSummary.join(' · ')}</span>
         </div>
       )}
     </>
