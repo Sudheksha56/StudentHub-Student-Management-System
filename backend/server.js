@@ -14,30 +14,47 @@ dotenv.config();
 const PORT = Number(process.env.PORT) || 5000;
 const app = express();
 
-// Configure CORS for local development and production React frontend origins
+// Configure CORS for local development and deployed Vercel React frontend origins
 const normalizeOrigin = (origin) => String(origin || '').trim().replace(/\/+$/, '');
-const defaultOrigins = [
+const isProduction = process.env.NODE_ENV === 'production';
+
+const defaultDevOrigins = [
   'http://localhost:5173',
   'http://127.0.0.1:5173',
   'http://localhost:3000',
 ];
-const allowedOrigins = process.env.CORS_ORIGIN
-  ? process.env.CORS_ORIGIN.split(',').map(normalizeOrigin).filter(Boolean)
-  : defaultOrigins;
 
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      // Allow tools without an Origin header (Postman, curl, server-to-server)
-      if (!origin || allowedOrigins.includes(normalizeOrigin(origin))) {
-        return callback(null, true);
-      }
-      return callback(null, false);
-    },
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
-  })
-);
+const configuredOrigins = (process.env.CORS_ORIGIN || '')
+  .split(',')
+  .map(normalizeOrigin)
+  .filter(Boolean);
+
+const allowedOrigins = new Set([
+  ...configuredOrigins,
+  ...(isProduction ? [] : defaultDevOrigins),
+]);
+
+// Allow StudentHub Vercel production and preview deployment URLs
+const vercelOriginPattern = /^https:\/\/studenthub[a-z0-9-]*\.vercel\.app$/i;
+
+const corsOptions = {
+  origin: (origin, callback) => {
+    // Allow tools without an Origin header (Postman, curl, server-to-server)
+    if (!origin) {
+      return callback(null, true);
+    }
+    const normalized = normalizeOrigin(origin);
+    if (allowedOrigins.has(normalized) || vercelOriginPattern.test(normalized)) {
+      return callback(null, true);
+    }
+    return callback(null, false);
+  },
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+};
+
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 
 // Parse incoming JSON request payloads
 app.use(express.json({ limit: '1mb' }));
@@ -63,11 +80,11 @@ app.use(errorHandler);
  * Starts the HTTP server and checks MySQL connectivity.
  */
 async function startServer() {
-  const server = app.listen(PORT, () => {
+  const server = app.listen(PORT, '0.0.0.0', () => {
     console.log('==============================================');
-    console.log('  StudentHub Backend REST API (Module 03)');
-    console.log(`  Server running at: http://localhost:${PORT}`);
-    console.log(`  Health check:      http://localhost:${PORT}/api/health`);
+    console.log('  StudentHub Backend REST API');
+    console.log(`  Listening on port: ${PORT}`);
+    console.log('  Health endpoint:   /api/health');
     console.log('==============================================');
   });
 

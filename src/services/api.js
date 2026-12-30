@@ -1,21 +1,51 @@
 /**
  * StudentHub REST API Service (Module 04)
  * Connects the React frontend to the Node.js / Express / MySQL backend.
+ *
+ * Environment variables:
+ *   - Production (Vercel): set VITE_API_URL (e.g., https://your-backend.onrender.com)
+ *   - Local development:   defaults to http://localhost:5000/api only in Vite DEV mode
  */
 
-const rawBaseUrl =
+const configuredUrl = String(
   (typeof import.meta !== 'undefined' &&
     import.meta.env &&
-    import.meta.env.VITE_API_BASE_URL) ||
-  'http://localhost:5000/api';
+    (import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL)) ||
+    ''
+).trim();
 
-function normalizeApiBaseUrl(url) {
+/**
+ * Normalizes an API base URL so that "/api" is included exactly once.
+ */
+export function normalizeApiBaseUrl(url) {
   const trimmed = String(url || '').trim().replace(/\/+$/, '');
-  if (!trimmed) return 'http://localhost:5000/api';
-  return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`;
+  if (!trimmed) return '';
+  // Strip any repeated trailing "/api" segments so we append "/api" exactly once
+  const withoutTrailingApi = trimmed.replace(/(\/api)+$/i, '');
+  return `${withoutTrailingApi}/api`;
 }
 
-export const API_BASE_URL = normalizeApiBaseUrl(rawBaseUrl);
+/**
+ * Normalizes a relative endpoint path so "/api" is never duplicated.
+ */
+function normalizeEndpoint(endpoint) {
+  const cleaned = String(endpoint || '').trim();
+  const withLeadingSlash = cleaned.startsWith('/') ? cleaned : `/${cleaned}`;
+  return withLeadingSlash.replace(/^\/api(\/|$)/i, '/');
+}
+
+export const API_BASE_URL = configuredUrl
+  ? normalizeApiBaseUrl(configuredUrl)
+  : typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.DEV
+    ? 'http://localhost:5000/api'
+    : '';
+
+/**
+ * Returns the backend server origin (without the trailing "/api") for user messages.
+ */
+export function getApiServerOrigin() {
+  return API_BASE_URL ? API_BASE_URL.replace(/\/api$/i, '') : '';
+}
 
 /**
  * Structured error returned when an API call fails or the server is unreachable.
@@ -70,7 +100,14 @@ export function toApiPayload(student) {
  * Shared fetch wrapper with JSON parsing and consistent error handling.
  */
 async function request(endpoint, options = {}) {
-  const url = `${API_BASE_URL}${endpoint}`;
+  if (!API_BASE_URL) {
+    throw new ApiError(
+      'Production API URL is not configured. Set VITE_API_URL in your Vercel environment variables and redeploy.',
+      { status: 0, isNetworkError: true }
+    );
+  }
+
+  const url = `${API_BASE_URL}${normalizeEndpoint(endpoint)}`;
   const config = {
     headers: {
       'Content-Type': 'application/json',
@@ -84,9 +121,7 @@ async function request(endpoint, options = {}) {
     response = await fetch(url, config);
   } catch {
     throw new ApiError(
-      'Unable to reach the StudentHub API server. Ensure the backend is running on ' +
-        API_BASE_URL.replace(/\/api$/, '') +
-        '.',
+      `Unable to reach the StudentHub API server at ${getApiServerOrigin()}. Please verify the backend is running and CORS allows this frontend.`,
       { status: 0, isNetworkError: true }
     );
   }

@@ -62,7 +62,7 @@ StudentHub progresses across three Codomax internship modules:
 
 ```text
 React Frontend (Vite — http://localhost:5173)
-   │  src/services/api.js  (fetch + VITE_API_BASE_URL)
+   │  src/services/api.js  (fetch + VITE_API_URL)
    ▼
 Express REST API (Node.js — http://localhost:5000)
    ├── GET    /api/health
@@ -157,8 +157,10 @@ Get-Content .\backend\database\sample-data.sql -Raw | & "C:\Program Files\MySQL\
 Copy `.env.example` to `.env`:
 
 ```env
-VITE_API_BASE_URL=http://localhost:5000/api
+VITE_API_URL=http://localhost:5000
 ```
+
+> `/api` is automatically appended **once** by `src/services/api.js` (so both `https://your-backend.onrender.com` and `https://your-backend.onrender.com/api` work cleanly). `localhost:5000` is used **only** during local development (`vite dev`).
 
 ### 2. Backend (`backend/.env`)
 
@@ -247,23 +249,26 @@ Deploy the three tiers using separate managed services (no `localhost` URLs in p
 - Create a free-tier MySQL 8 instance and run `backend/database/database.sql` (and optionally `sample-data.sql`).
 - Note the host, port, username, password, and database name.
 
-### 2. Backend API (e.g., Render / Railway)
+### 2. Backend API (Render)
+- Deployed backend URL: `https://studenthub-student-management-system-aozq.onrender.com`
 - Create a Web Service pointing to this repo with **Root Directory:** `backend`.
 - **Build Command:** `npm install`
 - **Start Command:** `npm start`
-- Set environment variables:
-  - `PORT=5000` (or let the platform assign it)
+- Set environment variables in **Render → Environment**:
+  - `NODE_ENV=production`
   - `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`
   - `DB_SSL=true` (required by most cloud MySQL providers)
-  - `CORS_ORIGIN=https://your-frontend-domain.vercel.app` (exact deployed frontend URL, no trailing slash)
+  - `CORS_ORIGIN=https://your-frontend-domain.vercel.app` (exact deployed Vercel URL, no trailing slash; StudentHub `https://studenthub*.vercel.app` preview/production domains are also allowed)
+  - Do **not** hardcode `PORT` — Render injects `process.env.PORT` automatically.
 
-### 3. React Frontend (e.g., Vercel / Netlify)
+### 3. React Frontend (Vercel)
 - Connect this GitHub repository (root directory).
 - **Framework Preset:** Vite
 - **Build Command:** `npm run build`
 - **Output Directory:** `dist`
-- Set environment variable:
-  - `VITE_API_BASE_URL=https://your-backend-domain.onrender.com/api`
+- Set environment variable in **Vercel → Project Settings → Environment Variables**:
+  - `VITE_API_URL=https://studenthub-student-management-system-aozq.onrender.com`
+- Trigger a **Redeploy** on Vercel after adding or changing `VITE_API_URL` (Vite embeds `VITE_*` variables at build time).
 - `vercel.json` is already included to handle SPA routing rewrites cleanly.
 
 ---
