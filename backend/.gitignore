@@ -5,3 +5,12 @@ node_modules/
 logs/
 *.log
 .DS_Store
+
+# SQLite database files
+*.db
+*.db-tmp
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3

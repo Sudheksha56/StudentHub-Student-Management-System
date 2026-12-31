@@ -53,7 +53,7 @@ StudentHub progresses across three Codomax internship modules:
 | --- | --- |
 | **Frontend** | React 18, Vite 6, JavaScript (ES6+), HTML5, CSS3, Lucide React, Fetch API |
 | **Backend** | Node.js (ES Modules), Express.js, `cors`, `dotenv`, `nodemon` |
-| **Database** | MySQL 8.0 (`mysql2` promise connection pool) |
+| **Database** | SQLite 3 (`sql.js` pure-JS/WASM, auto-initialized on startup) |
 | **Tooling** | `concurrently`, Postman, Git & GitHub |
 
 ---
@@ -135,18 +135,14 @@ StudentHub-Student-Management-System/
 
 ---
 
-## Database Setup
+## Database Setup (SQLite)
 
-1. Ensure **MySQL Server 8.0** is installed and running (`MySQL80` service on Windows).
-2. Run both SQL scripts (using **MySQL Workbench** or CLI):
-   - `backend/database/database.sql` — creates `studenthub_db` and the `students` table.
-   - `backend/database/sample-data.sql` — inserts 12 sample records (uses `INSERT IGNORE` so existing records are preserved).
+The backend uses **SQLite (`sql.js`)**, a pure-JavaScript SQLite 3 engine with zero native build requirements and no external database server needed.
 
-```powershell
-# Optional CLI setup (Windows PowerShell)
-Get-Content .\backend\database\database.sql -Raw | & "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" -u root -p
-Get-Content .\backend\database\sample-data.sql -Raw | & "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" -u root -p
-```
+- On server startup, `backend/config/db.js` **automatically creates** the SQLite database file (`backend/database/studenthub.db` by default), the `students` table, and indexes.
+- To store the database at a custom path (such as a Render Persistent Disk), set `DB_PATH` in your environment variables.
+- Database files (`*.db`, `*.sqlite*`) are ignored by `.gitignore` and must never be committed to GitHub.
+- Legacy Module 03 MySQL scripts remain in `backend/database/` as reference only.
 
 ---
 
@@ -162,22 +158,18 @@ VITE_API_URL=http://localhost:5000
 
 > `/api` is automatically appended **once** by `src/services/api.js` (so both `https://your-backend.onrender.com` and `https://your-backend.onrender.com/api` work cleanly). `localhost:5000` is used **only** during local development (`vite dev`).
 
-### 2. Backend (`backend/.env`)
+### 2. Backend (`backend/.env` — optional for local dev)
 
-Copy `backend/.env.example` to `backend/.env` and enter your own MySQL password:
+Copy `backend/.env.example` to `backend/.env` if you want to override defaults:
 
 ```env
 PORT=5000
-DB_HOST=localhost
-DB_USER=root
-DB_PASSWORD=your_mysql_password
-DB_NAME=studenthub_db
-DB_PORT=3306
+# Optional custom SQLite file path (default: ./database/studenthub.db)
+# DB_PATH=./database/studenthub.db
 CORS_ORIGIN=http://localhost:5173,http://127.0.0.1:5173
-DB_SSL=false
 ```
 
-> **Security:** Never commit `.env` or `backend/.env` to GitHub. Both are excluded by `.gitignore`.
+> **Security:** Never commit `.env` or `*.db` files to GitHub. Both are excluded by `.gitignore`.
 
 ---
 
@@ -245,23 +237,18 @@ npm.cmd run preview
 
 Deploy the three tiers using separate managed services (no `localhost` URLs in production):
 
-### 1. Hosted MySQL Database (e.g., Aiven / Railway MySQL / TiDB Cloud)
-- Create a free-tier MySQL 8 instance and run `backend/database/database.sql` (and optionally `sample-data.sql`).
-- Note the host, port, username, password, and database name.
-
-### 2. Backend API (Render)
+### 1. Backend API (Render — SQLite)
 - Deployed backend URL: `https://studenthub-student-management-system-aozq.onrender.com`
 - Create a Web Service pointing to this repo with **Root Directory:** `backend`.
 - **Build Command:** `npm install`
 - **Start Command:** `npm start`
 - Set environment variables in **Render → Environment**:
   - `NODE_ENV=production`
-  - `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`
-  - `DB_SSL=true` (required by most cloud MySQL providers)
   - `CORS_ORIGIN=https://your-frontend-domain.vercel.app` (exact deployed Vercel URL, no trailing slash; StudentHub `https://studenthub*.vercel.app` preview/production domains are also allowed)
+  - Optional: attach a **Render Persistent Disk** and set `DB_PATH=/var/data/studenthub.db` so SQLite records persist across redeploys and restarts. *(On Render's free tier without a disk, the SQLite file resets on restart/redeploy.)*
   - Do **not** hardcode `PORT` — Render injects `process.env.PORT` automatically.
 
-### 3. React Frontend (Vercel)
+### 2. React Frontend (Vercel)
 - Connect this GitHub repository (root directory).
 - **Framework Preset:** Vite
 - **Build Command:** `npm run build`

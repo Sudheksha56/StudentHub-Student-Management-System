@@ -3,7 +3,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { closeDatabasePool, testDatabaseConnection } from './config/db.js';
+import { DB_PATH, closeDatabase, initializeDatabase } from './config/db.js';
 import studentRoutes from './routes/studentRoutes.js';
 import { notFound } from './middleware/notFound.js';
 import { errorHandler } from './middleware/errorHandler.js';
@@ -77,41 +77,34 @@ app.use(notFound);
 app.use(errorHandler);
 
 /**
- * Starts the HTTP server and checks MySQL connectivity.
+ * Initializes the SQLite database (auto-creating the students table) and starts the HTTP server.
  */
 async function startServer() {
+  try {
+    await initializeDatabase();
+    console.log(`[SQLite] Database ready at: ${DB_PATH}`);
+  } catch (error) {
+    console.error('[SQLite] Failed to initialize database:', error.message);
+    process.exit(1);
+  }
+
   const server = app.listen(PORT, '0.0.0.0', () => {
     console.log('==============================================');
-    console.log('  StudentHub Backend REST API');
+    console.log('  StudentHub Backend REST API (SQLite)');
     console.log(`  Listening on port: ${PORT}`);
     console.log('  Health endpoint:   /api/health');
     console.log('==============================================');
   });
-
-  // Verify MySQL database connection on startup
-  try {
-    await testDatabaseConnection();
-    console.log(
-      `[MySQL] Connected successfully to database "${process.env.DB_NAME || 'studenthub_db'}"`
-    );
-  } catch (error) {
-    console.error(
-      `[MySQL] Connection failed (${error.code || 'UNKNOWN_ERROR'}).`
-    );
-    console.error(
-      '[MySQL] Update DB_PASSWORD and database settings in your .env file and ensure MySQL is running.'
-    );
-  }
 
   // Graceful shutdown handler for SIGINT (Ctrl+C) and SIGTERM
   const shutdown = (signal) => {
     console.log(`\n[Server] Received ${signal}. Shutting down gracefully...`);
     server.close(async () => {
       try {
-        await closeDatabasePool();
-        console.log('[MySQL] Connection pool closed.');
-      } catch (poolError) {
-        console.error('[MySQL] Error closing pool:', poolError.message);
+        await closeDatabase();
+        console.log('[SQLite] Database saved and closed.');
+      } catch (dbError) {
+        console.error('[SQLite] Error closing database:', dbError.message);
       }
       console.log('[Server] Shutdown complete.');
       process.exit(0);

@@ -21,6 +21,15 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
+# SQLite database files
+*.db
+*.db-tmp
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
 # Editor & OS files
 .vscode/*
 !.vscode/extensions.json

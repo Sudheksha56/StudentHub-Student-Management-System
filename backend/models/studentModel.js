@@ -1,4 +1,4 @@
-import pool from '../config/db.js';
+import { all, get, run } from '../config/db.js';
 
 const STUDENT_COLUMNS = `
   id,
@@ -15,7 +15,7 @@ const STUDENT_COLUMNS = `
 
 /**
  * Retrieve all students with optional search and multi-field filtering.
- * Uses parameterized queries to protect against SQL injection.
+ * Uses parameterized SQLite queries to protect against SQL injection.
  */
 export async function findAllStudents({ search, department, year, status } = {}) {
   const conditions = [];
@@ -30,7 +30,7 @@ export async function findAllStudents({ search, department, year, status } = {})
   }
 
   if (department && String(department).trim() !== '') {
-    conditions.push('department = ?');
+    conditions.push('department = ? COLLATE NOCASE');
     params.push(String(department).trim());
   }
 
@@ -40,7 +40,7 @@ export async function findAllStudents({ search, department, year, status } = {})
   }
 
   if (status && String(status).trim() !== '') {
-    conditions.push('status = ?');
+    conditions.push('status = ? COLLATE NOCASE');
     params.push(String(status).trim().toLowerCase());
   }
 
@@ -54,8 +54,7 @@ export async function findAllStudents({ search, department, year, status } = {})
     ORDER BY id DESC
   `;
 
-  const [rows] = await pool.execute(query, params);
-  return rows;
+  return all(query, params);
 }
 
 /**
@@ -69,46 +68,41 @@ export async function findStudentById(id) {
     LIMIT 1
   `;
 
-  const [rows] = await pool.execute(query, [id]);
-  return rows[0] || null;
+  return get(query, [Number(id)]);
 }
 
 /**
- * Check whether a register number is already used (optionally excluding a specific student ID).
+ * Check whether a register number is already used (case-insensitive, optionally excluding an ID).
  */
 export async function findByRegisterNumber(registerNumber, excludeId = null) {
   if (excludeId !== null) {
-    const [rows] = await pool.execute(
-      'SELECT id FROM students WHERE registerNumber = ? AND id <> ? LIMIT 1',
-      [registerNumber, excludeId]
+    return get(
+      'SELECT id FROM students WHERE registerNumber = ? COLLATE NOCASE AND id <> ? LIMIT 1',
+      [registerNumber, Number(excludeId)]
     );
-    return rows[0] || null;
   }
 
-  const [rows] = await pool.execute(
-    'SELECT id FROM students WHERE registerNumber = ? LIMIT 1',
+  return get(
+    'SELECT id FROM students WHERE registerNumber = ? COLLATE NOCASE LIMIT 1',
     [registerNumber]
   );
-  return rows[0] || null;
 }
 
 /**
- * Check whether an email address is already used (optionally excluding a specific student ID).
+ * Check whether an email address is already used (case-insensitive, optionally excluding an ID).
  */
 export async function findByEmail(email, excludeId = null) {
   if (excludeId !== null) {
-    const [rows] = await pool.execute(
-      'SELECT id FROM students WHERE email = ? AND id <> ? LIMIT 1',
-      [email, excludeId]
+    return get(
+      'SELECT id FROM students WHERE email = ? COLLATE NOCASE AND id <> ? LIMIT 1',
+      [email, Number(excludeId)]
     );
-    return rows[0] || null;
   }
 
-  const [rows] = await pool.execute(
-    'SELECT id FROM students WHERE email = ? LIMIT 1',
+  return get(
+    'SELECT id FROM students WHERE email = ? COLLATE NOCASE LIMIT 1',
     [email]
   );
-  return rows[0] || null;
 }
 
 /**
@@ -120,21 +114,21 @@ export async function createStudent(studentData) {
 
   const query = `
     INSERT INTO students
-      (name, registerNumber, email, department, year, phone, status)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+      (name, registerNumber, email, department, year, phone, status, createdAt, updatedAt)
+    VALUES (?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
   `;
 
-  const [result] = await pool.execute(query, [
+  const result = await run(query, [
     name,
     registerNumber,
     email,
     department,
-    year,
+    Number(year),
     phone,
     status,
   ]);
 
-  return findStudentById(result.insertId);
+  return findStudentById(result.lastInsertRowid);
 }
 
 /**
@@ -153,22 +147,23 @@ export async function updateStudent(id, studentData) {
       department = ?,
       year = ?,
       phone = ?,
-      status = ?
+      status = ?,
+      updatedAt = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
     WHERE id = ?
   `;
 
-  const [result] = await pool.execute(query, [
+  const result = await run(query, [
     name,
     registerNumber,
     email,
     department,
-    year,
+    Number(year),
     phone,
     status,
-    id,
+    Number(id),
   ]);
 
-  if (result.affectedRows === 0) {
+  if (result.changes === 0) {
     return null;
   }
 
@@ -179,6 +174,6 @@ export async function updateStudent(id, studentData) {
  * Delete a student record by ID. Returns true if a record was removed.
  */
 export async function deleteStudent(id) {
-  const [result] = await pool.execute('DELETE FROM students WHERE id = ?', [id]);
-  return result.affectedRows > 0;
+  const result = await run('DELETE FROM students WHERE id = ?', [Number(id)]);
+  return result.changes > 0;
 }
